@@ -37,12 +37,6 @@ Rust 1.89 or later is required.
 cargo install html_to_pdf_cli
 ```
 
-To install the latest development version instead, use:
-
-```bash
-cargo install --git https://github.com/FrankenApps/html_to_pdf_cli
-```
-
 ### Chromium
 
 The browser for creating PDFs is chosen in this order:
