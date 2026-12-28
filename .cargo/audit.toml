@@ -1,0 +1,16 @@
+[advisories]
+# These vulnerabilities of the zip crate are fixed in version 9, which headless_chrome does not support
+# yet. The crate is only used for extracting the Chromium build that headless_chrome downloads from
+# Google via HTTPS, so a manipulated archive could contain a malicious browser anyway.
+#
+# TODO: Remove these exceptions when headless_chrome uses zip 9 or later.
+ignore = [
+    "RUSTSEC-2026-0367",
+    "RUSTSEC-2026-0368",
+    "RUSTSEC-2026-0369",
+    "RUSTSEC-2026-0429",
+    "RUSTSEC-2026-0545",
+    "RUSTSEC-2026-0546",
+    "RUSTSEC-2026-0547",
+    "RUSTSEC-2026-0548",
+]

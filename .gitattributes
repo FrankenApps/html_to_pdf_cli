@@ -1,0 +1,95 @@
+# ----------------------------
+# Binary files
+# ----------------------------
+*.7z        binary
+*.ai        binary
+*.afdesign  binary
+*.avi       binary
+*.bmp       binary
+*.class     binary
+*.dll       binary
+*.dmg       binary
+*.doc       binary
+*.docx      binary
+*.eot       binary
+*.exe       binary
+*.flac      binary
+*.gif       binary
+*.gz        binary
+*.ico       binary
+*.jar       binary
+*.jpeg      binary
+*.jpg       binary
+*.mp3       binary
+*.mp4       binary
+*.mpeg      binary
+*.mpg       binary
+*.obj       binary
+*.otf       binary
+*.pdf       binary
+*.png       binary
+*.ppt       binary
+*.pptx      binary
+*.psd       binary
+*.rar       binary
+*.so        binary
+*.svgz      binary
+*.tar       binary
+*.tif       binary
+*.tiff      binary
+*.ttf       binary
+*.wav       binary
+*.woff      binary
+*.woff2     binary
+*.zip       binary
+
+# ----------------------------
+# Text files (LF endings)
+# ----------------------------
+*.c          text eol=lf
+*.conf       text eol=lf
+*.cpp        text eol=lf
+*.css        text eol=lf
+*.csv        text eol=lf
+*.env        text eol=lf
+*.go         text eol=lf
+*.h          text eol=lf
+*.html       text eol=lf
+*.java       text eol=lf
+*.js         text eol=lf
+*.json       text eol=lf
+*.jsx        text eol=lf
+*.kt         text eol=lf
+*.lock       text eol=lf
+*.lua        text eol=lf
+*.md         text eol=lf
+*.php        text eol=lf
+*.pl         text eol=lf
+*.py         text eol=lf
+*.rb         text eol=lf
+*.rs         text eol=lf
+*.scss       text eol=lf
+*.sh         text eol=lf
+*.sql        text eol=lf
+*.svg        text eol=lf
+*.tex        text eol=lf
+*.toml       text eol=lf
+*.ts         text eol=lf
+*.tsx        text eol=lf
+*.txt        text eol=lf
+*.vue        text eol=lf
+*.xml        text eol=lf
+*.yaml       text eol=lf
+*.yml        text eol=lf
+
+# ----------------------------
+# Windows-specific text files (CRLF endings)
+# ----------------------------
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+*.ps1        text eol=crlf
+
+# ----------------------------
+# Default behaviors
+# ----------------------------
+*            text=auto eol=lf

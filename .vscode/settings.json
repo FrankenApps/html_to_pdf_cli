@@ -1,0 +1,14 @@
+{
+    "cSpell.words": [
+        "ascii",
+        "Github",
+        "ltrb",
+        "peekable",
+        "stylesheet",
+        "tagfilter"
+    ],
+    "rust-analyzer.debug.engine": "vadimcn.vscode-lldb",
+    "rust-analyzer.debug.engineSettings": {
+        "stopOnPanic": true
+    }
+}

@@ -1,0 +1,45 @@
+[package]
+name = "html_to_pdf_cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "A command-line tool for converting markdown or HTML documents to PDF using Chromium."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/FrankenApps/html_to_pdf_cli"
+keywords = ["pdf", "markdown", "html", "converter", "cli"]
+categories = ["command-line-utilities", "text-processing"]
+exclude = [".cargo/", ".github/", ".vscode/", ".gitattributes", ".gitignore", "*.afdesign"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+# TODO: Enable this later when the program can be considered stable.
+#panic = "abort"
+strip = true
+
+[dependencies]
+base64 = "0.22.1"
+clap = { version = "4", features = ["derive"], optional = true }
+comrak = { version = "1.4", default-features = false }
+headless_chrome = { version = "1", features = ["fetch"] }
+mime_guess = "2"
+percent-encoding = "2"
+tempfile = "3"
+url = "2"
+
+[dev-dependencies]
+flate2 = "1"
+
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+
+[[bin]]
+name = "html_to_pdf_cli"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "tests"
+path = "tests/tests.rs"
+required-features = ["cli"]
