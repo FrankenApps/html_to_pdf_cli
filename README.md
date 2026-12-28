@@ -164,8 +164,7 @@ tool, so it can be disabled to avoid the dependency on [clap](https://docs.rs/cl
 cargo add html_to_pdf_cli --no-default-features
 ```
 
-See the [API documentation](https://docs.rs/html_to_pdf_cli) for an example. Note that the functions
-are designed for the command-line tool and terminate the process if an error occurs.
+See the [API documentation](https://docs.rs/html_to_pdf_cli) for an example.
 
 ## Limitations
 

@@ -4,8 +4,8 @@
 //! documents are printed using [Chromium](https://www.chromium.org/Home/), of which a
 //! compatible build is downloaded on the first use if no supported browser is installed.
 //!
-//! The entry points are [handle_html_conversion] and [handle_pdf_conversion]. They are designed
-//! for the command-line interface and **terminate the process** if an error occurs.
+//! The entry points are [handle_html_conversion] and [handle_pdf_conversion]. They return a
+//! [ConversionError] if the conversion fails.
 //!
 //! # Features
 //! * `cli` (enabled by default): Allows parsing the option types in [model] using
@@ -31,7 +31,8 @@
 //!     ..Default::default()
 //! };
 //!
-//! handle_pdf_conversion(&pdf_options, &global_options);
+//! handle_pdf_conversion(&pdf_options, &global_options)?;
+//! # Ok::<(), html_to_pdf_cli::ConversionError>(())
 //! ```
 
 #![warn(missing_docs, clippy::missing_docs_in_private_items)]
@@ -51,7 +52,11 @@ pub(crate) mod cli {
 /// Handles the actual conversion between document formats.
 mod converter;
 
+/// Contains the error that may occur while converting a document.
+mod error;
+
 /// Contains types used for interacting with the converter.
 pub mod model;
 
 pub use cli::handlers::*;
+pub use error::ConversionError;

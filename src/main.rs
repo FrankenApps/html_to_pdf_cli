@@ -2,10 +2,12 @@
 
 #![warn(missing_docs, clippy::missing_docs_in_private_items)]
 
+use std::{error::Error, process::ExitCode};
+
 use clap::{Parser, Subcommand};
 
 use html_to_pdf_cli::{
-    handle_html_conversion, handle_pdf_conversion,
+    ConversionError, handle_html_conversion, handle_pdf_conversion,
     model::{GlobalOptions, HtmlOptions, PdfOptions},
 };
 
@@ -38,10 +40,40 @@ enum Commands {
 }
 
 /// Parses the command-line arguments and runs the chosen subcommand.
-fn main() {
+fn main() -> ExitCode {
     let cli = Cli::parse();
-    match cli.command {
+    let result = match cli.command {
         Commands::Html(options) => handle_html_conversion(&options, &cli.options),
         Commands::Pdf(options) => handle_pdf_conversion(&options, &cli.options),
+    };
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("{}", describe_error(&err));
+            ExitCode::FAILURE
+        }
     }
+}
+
+/// Describes the given `error` including its causes and how it can be avoided.
+fn describe_error(error: &ConversionError) -> String {
+    let mut description = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        description.push_str(&format!(": {cause}"));
+        source = cause.source();
+    }
+
+    let hint = match error {
+        ConversionError::BrowserDisconnected { .. } | ConversionError::BrowserTimeout { .. } => {
+            "Use --timeout to wait longer."
+        }
+        ConversionError::CssNotSupported => {
+            "Add the styles to the HTML file instead of using --css or --css-path."
+        }
+        ConversionError::OutputOverwritesInput { .. } => "Specify a different path using --output.",
+        _ => return description,
+    };
+    format!("{description}. {hint}")
 }

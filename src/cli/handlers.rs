@@ -2,12 +2,12 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    process::exit,
 };
 
 use tempfile::TempPath;
 
 use crate::{
+    ConversionError,
     converter::{convert_html_to_pdf, convert_markdown_to_html},
     model::{GlobalOptions, HtmlOptions, PdfOptions, Stylesheet},
 };
@@ -17,58 +17,17 @@ use crate::{
 /// Converts the markdown input file to HTML. The output is written next to the input file
 /// if no output path is specified. An existing file is overwritten unless it is the input file.
 ///
-/// # Exits
-/// If the conversion fails, an error is printed and the **process is terminated** with exit
-/// code `1`.
-pub fn handle_html_conversion(options: &HtmlOptions, global_options: &GlobalOptions) {
-    let html_output_path = output_path(global_options, "html");
+/// # Errors
+/// Returns a [ConversionError] if a file can not be read or written, or if the input file would
+/// be overwritten.
+pub fn handle_html_conversion(
+    options: &HtmlOptions,
+    global_options: &GlobalOptions,
+) -> Result<(), ConversionError> {
+    let output_path = output_path(global_options, "html")?;
+    let html = convert_markdown_file(global_options, options, true)?;
 
-    let markdown = fs::read_to_string(global_options.input.clone()).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to open input file (at path: {:?}): {}",
-            global_options.input.to_str(),
-            err
-        );
-        exit(1);
-    });
-
-    let stylesheet = if let Some(path) = &global_options.css_path {
-        Some(Stylesheet::from_file(path).unwrap_or_else(|err| {
-            eprintln!(
-                "Failed to read Stylesheet (at path: {:?}): {}",
-                path.to_str(),
-                err
-            );
-            exit(1);
-        }))
-    } else {
-        global_options
-            .css
-            .as_ref()
-            .map(|css| Stylesheet::inline(css.as_str()))
-    };
-
-    let mut document_base_directory = global_options.input.clone();
-    document_base_directory.pop();
-
-    let html = convert_markdown_to_html(
-        markdown.as_str(),
-        &document_title(&global_options.input),
-        options.markdown_flavor,
-        stylesheet.as_ref(),
-        options.self_contained,
-        Some(&document_base_directory),
-        true,
-    );
-
-    fs::write(html_output_path.clone(), html).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to write to output file (path: {:?}): {}",
-            html_output_path.to_str(),
-            err
-        );
-        exit(1);
-    });
+    write_output(output_path, html.as_bytes())
 }
 
 /// Handles the invocation of the `pdf` subcommand.
@@ -85,131 +44,113 @@ pub fn handle_html_conversion(options: &HtmlOptions, global_options: &GlobalOpti
 /// The [css](GlobalOptions::css) and [css_path](GlobalOptions::css_path) options are only
 /// supported for markdown. Specifying them for HTML is an error.
 ///
-/// # Exits
-/// If the conversion fails, an error is printed and the **process is terminated** with exit
-/// code `1`.
-pub fn handle_pdf_conversion(options: &PdfOptions, global_options: &GlobalOptions) {
+/// # Errors
+/// Returns a [ConversionError] if the options are not supported, a file can not be read or
+/// written, the input file would be overwritten or if the browser is not able to print the
+/// document.
+pub fn handle_pdf_conversion(
+    options: &PdfOptions,
+    global_options: &GlobalOptions,
+) -> Result<(), ConversionError> {
     // HTML is used as fallback.
-    if !is_markdown(&global_options.input) {
-        handle_html_to_pdf_conversion(options, global_options);
+    if is_markdown(&global_options.input) {
+        handle_markdown_to_pdf_conversion(options, global_options)
     } else {
-        let html_options = HtmlOptions {
-            markdown_flavor: options.markdown_flavor,
-            // TODO: Consider enabling this in order to get rid of the intermediary file.
-            //self_contained: true,
-            self_contained: true,
-        };
-
-        handle_markdown_to_pdf_conversion(options, &html_options, global_options);
+        handle_html_to_pdf_conversion(options, global_options)
     }
 }
 
 /// Handles converting HTML to PDF using the provided command-line options.
-fn handle_html_to_pdf_conversion(options: &PdfOptions, global_options: &GlobalOptions) {
+fn handle_html_to_pdf_conversion(
+    options: &PdfOptions,
+    global_options: &GlobalOptions,
+) -> Result<(), ConversionError> {
     if global_options.css.is_some() || global_options.css_path.is_some() {
-        eprintln!(
-            "The options --css and --css-path are only supported for markdown. Add the styles to the HTML file instead."
-        );
-        exit(1);
+        return Err(ConversionError::CssNotSupported);
     }
 
-    let pdf_output_path = output_path(global_options, "pdf");
+    let output_path = output_path(global_options, "pdf")?;
+    check_readable(&global_options.input).map_err(|source| ConversionError::ReadInput {
+        path: global_options.input.clone(),
+        source,
+    })?;
+    let pdf = convert_html_to_pdf(&global_options.input, options)?;
 
-    check_readable(&global_options.input).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to open input file (at path: {:?}): {}",
-            global_options.input.to_str(),
-            err
-        );
-        exit(1);
-    });
-
-    let pdf = convert_html_to_pdf(&global_options.input, options).unwrap_or_else(|err| {
-        eprintln!("Failed to convert HTML to PDF: {}", err);
-        exit(1);
-    });
-
-    fs::write(&pdf_output_path, pdf).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to write to output file (path: {:?}): {}",
-            pdf_output_path.to_str(),
-            err
-        );
-        exit(1);
-    });
+    write_output(output_path, &pdf)
 }
 
 /// Handles converting markdown to PDF using the provided command-line options.
 fn handle_markdown_to_pdf_conversion(
-    pdf_options: &PdfOptions,
-    html_options: &HtmlOptions,
+    options: &PdfOptions,
     global_options: &GlobalOptions,
-) {
-    let pdf_output_path = output_path(global_options, "pdf");
-
-    let markdown = fs::read_to_string(global_options.input.clone()).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to open input file (at path: {:?}): {}",
-            global_options.input.to_str(),
-            err
-        );
-        exit(1);
-    });
-
-    let stylesheet = if let Some(path) = &global_options.css_path {
-        Some(Stylesheet::from_file(path).unwrap_or_else(|err| {
-            eprintln!(
-                "Failed to read Stylesheet (at path: {:?}): {}",
-                path.to_str(),
-                err
-            );
-            exit(1);
-        }))
-    } else {
-        global_options
-            .css
-            .as_ref()
-            .map(|css| Stylesheet::inline(css.as_str()))
+) -> Result<(), ConversionError> {
+    let html_options = HtmlOptions {
+        markdown_flavor: options.markdown_flavor,
+        // TODO: Get rid of the intermediary file, because the document does not depend on others.
+        self_contained: true,
     };
+
+    let output_path = output_path(global_options, "pdf")?;
+    let html = convert_markdown_file(global_options, &html_options, false)?;
+
+    // The file is removed when the path is dropped.
+    let temp_html_path = write_temporary_html(&html, &global_options.input)
+        .map_err(ConversionError::WriteTemporaryFile)?;
+    let pdf = convert_html_to_pdf(&temp_html_path, options)?;
+
+    write_output(output_path, &pdf)
+}
+
+/// Converts the markdown input file to a HTML document.
+///
+/// Unless `keep_local_links` is set, links that would not work on other computers are replaced
+/// by text.
+///
+/// # Errors
+/// Returns an error if the input file or the stylesheet can not be read.
+fn convert_markdown_file(
+    global_options: &GlobalOptions,
+    options: &HtmlOptions,
+    keep_local_links: bool,
+) -> Result<String, ConversionError> {
+    let markdown =
+        fs::read_to_string(&global_options.input).map_err(|source| ConversionError::ReadInput {
+            path: global_options.input.clone(),
+            source,
+        })?;
+
+    let stylesheet =
+        match (&global_options.css_path, &global_options.css) {
+            (Some(path), _) => Some(Stylesheet::from_file(path).map_err(|source| {
+                ConversionError::ReadStylesheet {
+                    path: path.clone(),
+                    source,
+                }
+            })?),
+            (None, Some(css)) => Some(Stylesheet::inline(css)),
+            (None, None) => None,
+        };
 
     let mut document_base_directory = global_options.input.clone();
     document_base_directory.pop();
 
-    let html = convert_markdown_to_html(
-        markdown.as_str(),
+    Ok(convert_markdown_to_html(
+        &markdown,
         &document_title(&global_options.input),
-        html_options.markdown_flavor,
+        options.markdown_flavor,
         stylesheet.as_ref(),
-        html_options.self_contained,
+        options.self_contained,
         Some(&document_base_directory),
-        false,
-    );
+        keep_local_links,
+    ))
+}
 
-    let temp_html_path = write_temporary_html(&html, &global_options.input).unwrap_or_else(|err| {
-        eprintln!("Failed to write intermittent HTML file to disk: {}", err);
-        exit(1);
-    });
-
-    let conversion_result = convert_html_to_pdf(&temp_html_path, pdf_options);
-
-    // The file must be removed before handling errors, because destructors do not run on exit.
-    if let Err(err) = temp_html_path.close() {
-        eprintln!("Failed to remove intermittent HTML file: {}", err);
-    }
-
-    let pdf = conversion_result.unwrap_or_else(|err| {
-        eprintln!("Failed to convert intermittent HTML to PDF: {}", err);
-        exit(1);
-    });
-
-    fs::write(pdf_output_path.clone(), pdf).unwrap_or_else(|err| {
-        eprintln!(
-            "Failed to write to output file (path: {:?}): {}",
-            pdf_output_path.to_str(),
-            err
-        );
-        exit(1);
-    });
+/// Writes the `content` of the converted file to the given `path`.
+///
+/// # Errors
+/// Returns an error if the file can not be written.
+fn write_output(path: PathBuf, content: &[u8]) -> Result<(), ConversionError> {
+    fs::write(&path, content).map_err(|source| ConversionError::WriteOutput { path, source })
 }
 
 /// Checks whether the file at the given `path` is a markdown document based on its extension.
@@ -238,24 +179,24 @@ fn check_readable(path: &Path) -> std::io::Result<()> {
 ///
 /// If no output is specified, this is the path of the input file with the given `extension`.
 ///
-/// # Exits
-/// If the input file would be overwritten, an error is printed and the **process is terminated**
-/// with exit code `1`.
-fn output_path(global_options: &GlobalOptions, extension: &str) -> PathBuf {
+/// # Errors
+/// Returns an error if the input file would be overwritten.
+fn output_path(
+    global_options: &GlobalOptions,
+    extension: &str,
+) -> Result<PathBuf, ConversionError> {
     let output = global_options
         .output
         .clone()
         .unwrap_or_else(|| global_options.input.with_extension(extension));
 
     if is_same_file(&global_options.input, &output) {
-        eprintln!(
-            "The output would overwrite the input file (at path: {:?}). Specify a different path using --output.",
-            global_options.input.to_str()
-        );
-        exit(1);
+        return Err(ConversionError::OutputOverwritesInput {
+            path: global_options.input.clone(),
+        });
     }
 
-    output
+    Ok(output)
 }
 
 /// Checks whether both paths refer to the same existing file, e.g. because one of them is a
@@ -297,6 +238,80 @@ fn write_temporary_html(html: &str, input: &Path) -> std::io::Result<TempPath> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Creates options for converting the `input` file without any styles.
+    fn global_options(input: PathBuf) -> GlobalOptions {
+        GlobalOptions {
+            css: None,
+            css_path: None,
+            input,
+            output: None,
+        }
+    }
+
+    #[test]
+    fn html_conversion_returns_a_result() {
+        let directory = tempfile::tempdir().unwrap();
+        let html_options = HtmlOptions {
+            markdown_flavor: Default::default(),
+            self_contained: false,
+        };
+        let mut options = global_options(directory.path().join("a.md"));
+        let convert = |options: &GlobalOptions| handle_html_conversion(&html_options, options);
+
+        assert!(matches!(
+            convert(&options),
+            Err(ConversionError::ReadInput { path, .. }) if path == options.input
+        ));
+
+        fs::write(&options.input, "# Heading").unwrap();
+        convert(&options).unwrap();
+        assert!(directory.path().join("a.html").is_file());
+
+        options.css_path = Some(directory.path().join("missing.css"));
+        assert!(matches!(
+            convert(&options),
+            Err(ConversionError::ReadStylesheet { .. })
+        ));
+
+        options.css_path = None;
+        options.output = Some(directory.path().join("missing/a.html"));
+        assert!(matches!(
+            convert(&options),
+            Err(ConversionError::WriteOutput { .. })
+        ));
+
+        options.output = Some(options.input.clone());
+        assert!(matches!(
+            convert(&options),
+            Err(ConversionError::OutputOverwritesInput { .. })
+        ));
+    }
+
+    #[test]
+    fn pdf_conversion_returns_errors() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut options = global_options(directory.path().join("a.html"));
+        let mut pdf_options = PdfOptions::default();
+
+        assert!(matches!(
+            handle_pdf_conversion(&pdf_options, &options),
+            Err(ConversionError::ReadInput { .. })
+        ));
+
+        fs::write(&options.input, "").unwrap();
+        pdf_options.footer_template_file = Some("missing.html".into());
+        assert!(matches!(
+            handle_pdf_conversion(&pdf_options, &options),
+            Err(ConversionError::ReadTemplate { path, .. }) if path == Path::new("missing.html")
+        ));
+
+        options.css = Some(String::new());
+        assert!(matches!(
+            handle_pdf_conversion(&pdf_options, &options),
+            Err(ConversionError::CssNotSupported)
+        ));
+    }
 
     #[test]
     fn document_title_is_the_file_name_without_extension() {

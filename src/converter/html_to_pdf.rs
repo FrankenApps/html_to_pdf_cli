@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use headless_chrome::{
     Browser, LaunchOptions,
@@ -8,7 +8,10 @@ use headless_chrome::{
 };
 use url::Url;
 
-use crate::model::{Orientation, PdfOptions};
+use crate::{
+    ConversionError,
+    model::{Orientation, PdfOptions},
+};
 
 /// Converts the HTML file at the given `html_path` to a PDF document.
 ///
@@ -20,7 +23,7 @@ use crate::model::{Orientation, PdfOptions};
 pub(crate) fn convert_html_to_pdf(
     html_path: &Path, // TODO: Remove once standalone HTML is supported.
     options: &PdfOptions,
-) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+) -> Result<Vec<u8>, ConversionError> {
     // A compatible build is downloaded if there is neither a path nor an installed browser.
     let browser_path = options
         .chromium_path
@@ -33,10 +36,14 @@ pub(crate) fn convert_html_to_pdf(
         .sandbox(true)
         // This also limits the duration of each call, e.g. for printing the document.
         .idle_browser_timeout(options.timeout)
-        .build()?;
+        .build()
+        .map_err(|err| ConversionError::Browser(err.into()))?;
 
     let pdf_options = build_print_options(options)?;
-    let url = file_url(html_path)?;
+    let url = file_url(html_path).map_err(|source| ConversionError::ReadInput {
+        path: html_path.to_path_buf(),
+        source,
+    })?;
 
     // TODO: In the future when it is possible to embed everything into a single .html file,
     // directly load the HTML string instead of the file.
@@ -61,18 +68,14 @@ pub(crate) fn convert_html_to_pdf(
     };
 
     print().map_err(|err| {
-        let seconds = options.timeout.as_secs();
+        let timeout = options.timeout;
         if err.is::<Timeout>() {
-            format!("The browser did not respond within {seconds} seconds. Use --timeout to wait longer.")
-                .into()
+            ConversionError::BrowserTimeout { timeout }
         } else if err.is::<ConnectionClosed>() {
             // The connection is also closed if a call (e.g. for printing) exceeds the timeout.
-            format!(
-                "The browser was closed or did not respond within {seconds} seconds. Use --timeout to wait longer."
-            )
-            .into()
+            ConversionError::BrowserDisconnected { timeout }
         } else {
-            err.into()
+            ConversionError::Browser(err.into())
         }
     })
 }
@@ -98,16 +101,19 @@ fn file_url(path: &Path) -> Result<Url, std::io::Error> {
 ///
 /// # Errors
 /// Returns an error if a header or footer template can not be read.
-fn build_print_options(options: &PdfOptions) -> Result<PrintToPdfOptions, std::io::Error> {
-    let footer_template = match &options.footer_template_file {
-        Some(path) => Some(std::fs::read_to_string(path)?),
-        None => None,
+fn build_print_options(options: &PdfOptions) -> Result<PrintToPdfOptions, ConversionError> {
+    let read_template = |path: &Option<PathBuf>| {
+        path.as_ref()
+            .map(|path| {
+                std::fs::read_to_string(path).map_err(|source| ConversionError::ReadTemplate {
+                    path: path.clone(),
+                    source,
+                })
+            })
+            .transpose()
     };
-
-    let header_template = match &options.header_template_file {
-        Some(path) => Some(std::fs::read_to_string(path)?),
-        None => None,
-    };
+    let footer_template = read_template(&options.footer_template_file)?;
+    let header_template = read_template(&options.header_template_file)?;
 
     let page_ranges = if options.page_ranges.is_empty() {
         None
