@@ -35,13 +35,13 @@ jobs:
       - name: Check formatting
         run: cargo fmt --check
       - name: Run clippy
-        run: cargo clippy --locked --all-targets
+        run: cargo clippy --locked --all-targets --features cli
       - name: Run clippy without the cli feature
-        run: cargo clippy --locked --all-targets --no-default-features
+        run: cargo clippy --locked --all-targets
       - name: Build documentation
         run: cargo doc --locked --no-deps
       - name: Verify package
-        run: cargo package --locked
+        run: cargo package --locked --features cli
 
   test:
     name: Test (${{ matrix.os }})
@@ -60,9 +60,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # The PDF tests use the version of Chrome which is installed on the runners.
       - name: Run tests
-        run: cargo test --locked
+        run: cargo test --locked --features cli
       - name: Run tests without the cli feature
-        run: cargo test --locked --no-default-features
+        run: cargo test --locked
 
   msrv:
     name: Minimum supported Rust version
@@ -77,4 +77,4 @@ jobs:
           rustup default 1.89
       - uses: Swatinem/rust-cache@v2
       - name: Check
-        run: cargo check --locked --all-targets
+        run: cargo check --locked --all-targets --features cli

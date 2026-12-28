@@ -8,9 +8,8 @@
 //! [ConversionError] if the conversion fails.
 //!
 //! # Features
-//! * `cli` (enabled by default): Allows parsing the option types in [model] using
-//!   [clap](https://docs.rs/clap). It is required by the command-line tool, but can be disabled
-//!   when only the library is used.
+//! * `cli`: Allows parsing the option types in [model] using [clap](https://docs.rs/clap). It is
+//!   required by the command-line tool, but not needed when only the library is used.
 //!
 //! # Examples
 //! ```no_run

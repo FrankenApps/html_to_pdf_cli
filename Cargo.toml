@@ -31,7 +31,7 @@ url = "2"
 flate2 = "1"
 
 [features]
-default = ["cli"]
+# Required by the command-line tool.
 cli = ["dep:clap"]
 
 [[bin]]

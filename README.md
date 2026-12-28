@@ -34,8 +34,11 @@ html_to_pdf_cli -i document.md pdf --format A4
 Rust 1.89 or later is required.
 
 ```bash
-cargo install html_to_pdf_cli
+cargo install html_to_pdf_cli --features cli
 ```
+
+The `cli` feature is required, because it is not enabled by default for users of the
+[library](#using-the-library).
 
 ### Chromium
 
@@ -157,11 +160,10 @@ Run `html_to_pdf_cli help pdf` or `html_to_pdf_cli help html` for more details.
 
 ## Using the library
 
-The conversion can also be started from Rust code. The `cli` feature is only needed by the command-line
-tool, so it can be disabled to avoid the dependency on [clap](https://docs.rs/clap):
+The conversion can also be started from Rust code:
 
 ```bash
-cargo add html_to_pdf_cli --no-default-features
+cargo add html_to_pdf_cli
 ```
 
 See the [API documentation](https://docs.rs/html_to_pdf_cli) for an example.
