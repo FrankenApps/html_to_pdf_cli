@@ -1,6 +1,8 @@
 //! Tests converting HTML to PDF.
 
-use std::{fs, net::TcpListener, process::Command};
+use std::fs;
+#[cfg(not(feature = "standalone"))]
+use std::{net::TcpListener, process::Command};
 
 use tempfile::tempdir;
 
@@ -90,6 +92,7 @@ fn other_encodings_than_utf8_are_supported() {
     );
 }
 
+#[cfg(not(feature = "standalone"))]
 #[test]
 fn installed_browser_is_used_by_default() {
     let directory = tempdir().unwrap();
@@ -107,6 +110,7 @@ fn installed_browser_is_used_by_default() {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
 }
 
+#[cfg(not(feature = "standalone"))]
 #[test]
 fn omit_background_removes_the_default_background() {
     let directory = tempdir().unwrap();
@@ -127,6 +131,7 @@ fn omit_background_removes_the_default_background() {
     assert!(!has_background(&["--omit-background"]));
 }
 
+#[cfg(not(feature = "standalone"))]
 #[test]
 fn timeout_limits_the_time_for_loading_the_document() {
     let directory = tempdir().unwrap();
@@ -146,6 +151,7 @@ fn timeout_limits_the_time_for_loading_the_document() {
     assert_eq!(file_names(directory.path()), ["a.html"]);
 }
 
+#[cfg(not(feature = "standalone"))]
 #[test]
 fn timeout_limits_the_time_for_printing_the_document() {
     let directory = tempdir().unwrap();

@@ -38,6 +38,8 @@ jobs:
         run: cargo clippy --locked --all-targets --features cli
       - name: Run clippy without the cli feature
         run: cargo clippy --locked --all-targets
+      - name: Run clippy with the standalone feature
+        run: cargo clippy --locked --all-targets --features cli,standalone
       - name: Build documentation
         run: cargo doc --locked --no-deps
       - name: Verify package
@@ -63,6 +65,8 @@ jobs:
         run: cargo test --locked --features cli
       - name: Run tests without the cli feature
         run: cargo test --locked
+      - name: Run tests with the standalone feature
+        run: cargo test --locked --features cli,standalone
 
   msrv:
     name: Minimum supported Rust version
@@ -78,3 +82,5 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Check
         run: cargo check --locked --all-targets --features cli
+      - name: Check with the standalone feature
+        run: cargo check --locked --all-targets --features cli,standalone

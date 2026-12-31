@@ -21,11 +21,17 @@ strip = true
 base64 = "0.22.1"
 clap = { version = "4", features = ["derive"], optional = true }
 comrak = { version = "1.4", default-features = false }
+encoding_rs = { version = "0.8", optional = true }
+fulgur = { version = "0.48", optional = true }
 headless_chrome = { version = "1", features = ["fetch"] }
 mime_guess = "2"
 percent-encoding = "2"
 tempfile = "3"
 url = "2"
+
+# Loads fontconfig at runtime, so neither compiling nor starting the program requires it.
+[target.'cfg(target_os = "linux")'.dependencies]
+yeslogic-fontconfig-sys = { version = "6", features = ["dlopen"], optional = true }
 
 [dev-dependencies]
 flate2 = "1"
@@ -33,6 +39,9 @@ flate2 = "1"
 [features]
 # Required by the command-line tool.
 cli = ["dep:clap"]
+
+# Creates PDF documents without Chromium.
+standalone = ["dep:encoding_rs", "dep:fulgur", "dep:yeslogic-fontconfig-sys"]
 
 [[bin]]
 name = "html_to_pdf_cli"

@@ -1,14 +1,16 @@
+#[cfg(not(feature = "standalone"))]
+use std::io::Write;
 use std::{
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 
+#[cfg(not(feature = "standalone"))]
 use tempfile::TempPath;
 
 use crate::{
     ConversionError,
-    converter::{convert_html_to_pdf, convert_markdown_to_html},
+    converter::{convert_html_file_to_pdf, convert_markdown_to_html},
     model::{GlobalOptions, HtmlOptions, PdfOptions, Stylesheet},
 };
 
@@ -74,7 +76,7 @@ fn handle_html_to_pdf_conversion(
         path: global_options.input.clone(),
         source,
     })?;
-    let pdf = convert_html_to_pdf(&global_options.input, options)?;
+    let pdf = convert_html_file_to_pdf(&global_options.input, options)?;
 
     write_output(output_path, &pdf)
 }
@@ -93,12 +95,38 @@ fn handle_markdown_to_pdf_conversion(
     let output_path = output_path(global_options, "pdf")?;
     let html = convert_markdown_file(global_options, &html_options, false)?;
 
-    // The file is removed when the path is dropped.
-    let temp_html_path = write_temporary_html(&html, &global_options.input)
-        .map_err(ConversionError::WriteTemporaryFile)?;
-    let pdf = convert_html_to_pdf(&temp_html_path, options)?;
+    let pdf = print_markdown_document(&html, &global_options.input, options)?;
 
     write_output(output_path, &pdf)
+}
+
+/// Converts the `html` that was created from the markdown file `input` to a PDF document.
+#[cfg(not(feature = "standalone"))]
+fn print_markdown_document(
+    html: &str,
+    input: &Path,
+    options: &PdfOptions,
+) -> Result<Vec<u8>, ConversionError> {
+    // The file is removed when the path is dropped.
+    let temp_html_path =
+        write_temporary_html(html, input).map_err(ConversionError::WriteTemporaryFile)?;
+
+    convert_html_file_to_pdf(&temp_html_path, options)
+}
+
+/// Converts the `html` that was created from the markdown file `input` to a PDF document.
+#[cfg(feature = "standalone")]
+fn print_markdown_document(
+    html: &str,
+    input: &Path,
+    options: &PdfOptions,
+) -> Result<Vec<u8>, ConversionError> {
+    let path = fs::canonicalize(input).map_err(|source| ConversionError::ReadInput {
+        path: input.to_path_buf(),
+        source,
+    })?;
+
+    crate::converter::convert_html_to_pdf(html, path.parent(), options)
 }
 
 /// Converts the markdown input file to a HTML document.
@@ -219,6 +247,7 @@ fn document_title(input: &Path) -> String {
 /// Writes the given `html` to a uniquely named file next to the `input` file.
 ///
 /// The file is removed when the returned [TempPath] is closed or dropped.
+#[cfg(not(feature = "standalone"))]
 fn write_temporary_html(html: &str, input: &Path) -> std::io::Result<TempPath> {
     // The parent of a plain file name is an empty path.
     let directory = match input.parent() {
@@ -301,9 +330,18 @@ mod tests {
 
         fs::write(&options.input, "").unwrap();
         pdf_options.footer_template_file = Some("missing.html".into());
+        let result = handle_pdf_conversion(&pdf_options, &options);
+        #[cfg(not(feature = "standalone"))]
         assert!(matches!(
-            handle_pdf_conversion(&pdf_options, &options),
+            result,
             Err(ConversionError::ReadTemplate { path, .. }) if path == Path::new("missing.html")
+        ));
+        #[cfg(feature = "standalone")]
+        assert!(matches!(
+            result,
+            Err(ConversionError::OptionNotSupported {
+                option: "footer_template_file"
+            })
         ));
 
         options.css = Some(String::new());
@@ -365,6 +403,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "standalone"))]
     #[test]
     fn temporary_html_is_unique_and_removed() {
         let directory = tempfile::tempdir().unwrap();

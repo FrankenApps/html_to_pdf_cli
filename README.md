@@ -1,7 +1,8 @@
 # html_to_pdf_cli
 
 A command-line tool for converting **Markdown** and **HTML** documents to **PDF**. Documents are
-rendered by Chromium, so the PDF looks the way it does in the browser.
+rendered by Chromium, so the PDF looks the way it does in the browser. There is also a
+[standalone version](#standalone-version), which does not need a browser.
 
 ```bash
 html_to_pdf_cli -i document.md pdf --format A4
@@ -57,6 +58,32 @@ html_to_pdf_cli -i document.md pdf --chromium-path "/Applications/Google Chrome.
 ```
 
 Chromium is not needed for converting Markdown to HTML.
+
+### Standalone version
+
+The `standalone` feature replaces Chromium by [Fulgur](https://github.com/fulgur-rs/fulgur), which is
+based on [Blitz](https://github.com/DioxusLabs/blitz). This is useful if no browser can be installed,
+e.g. in a container:
+
+```bash
+cargo install html_to_pdf_cli --features cli,standalone
+```
+
+Python 3 is required for compiling it, but not for running it. On Linux, fontconfig and at least one
+font must be installed. On Debian and Ubuntu, these are the packages `libfontconfig1`,
+`fonts-liberation` and `fonts-dejavu-core`.
+
+The content of the PDF is the same, but it does **not look identical**: Expect different line and page
+breaks. In addition, there are the following restrictions:
+
+- The options `--chromium-path`, `--display-header-footer`, `--footer-template-file`,
+  `--header-template-file`, `--page-ranges` and `--scale` are not supported and cause an error.
+  `--omit-background` and `--timeout` have no effect.
+- Scripts are not executed and nothing is loaded from the internet.
+- Only GIF, JPEG, PNG and SVG images are supported. Images in stylesheets are not displayed.
+- Stylesheets must be located in the directory of the HTML file or below.
+- Wide content is cut off instead of scaling down the document.
+- Chinese characters may require a font, e.g. `--css 'html { font-family: "Noto Serif CJK SC"; }'`.
 
 ## Usage
 

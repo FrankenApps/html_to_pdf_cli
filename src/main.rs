@@ -11,12 +11,22 @@ use html_to_pdf_cli::{
     model::{GlobalOptions, HtmlOptions, PdfOptions},
 };
 
+/// Describes the program and how PDF documents are created.
+#[cfg(not(feature = "standalone"))]
+const LONG_ABOUT: &str = "A tool for converting markdown or HTML documents to PDF.
+Typically Chromium is used to render the provided or intermittent HTML document to PDF.";
+
+/// Describes the program and how PDF documents are created.
+#[cfg(feature = "standalone")]
+const LONG_ABOUT: &str = "A tool for converting markdown or HTML documents to PDF.
+This is the standalone version, which does not require a browser. It neither runs scripts nor
+loads files from the internet, and does not support all options.";
+
 /// Represents the command-line interface.
 #[derive(Parser)]
 #[command(
     about = "A tool for converting markdown or HTML documents to PDF.",
-    long_about = r#"A tool for converting markdown or HTML documents to PDF.
-Typically Chromium is used to render the provided or intermittent HTML document to PDF."#,
+    long_about = LONG_ABOUT,
     version
 )]
 struct Cli {
@@ -71,6 +81,10 @@ fn describe_error(error: &ConversionError) -> String {
         }
         ConversionError::CssNotSupported => {
             "Add the styles to the HTML file instead of using --css or --css-path."
+        }
+        ConversionError::NoFonts => "Install fontconfig (on Linux) and at least one font.",
+        ConversionError::OptionNotSupported { .. } => {
+            "Install html_to_pdf_cli without the standalone feature to use it."
         }
         ConversionError::OutputOverwritesInput { .. } => "Specify a different path using --output.",
         _ => return description,

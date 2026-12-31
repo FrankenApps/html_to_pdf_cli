@@ -16,6 +16,6 @@ fn all_markdown_extensions_are_supported() {
 
         // The markup would be displayed as text if the file was not treated as markdown.
         let pdf = Pdf::read(&directory.path().join("result.pdf"));
-        assert!(pdf.contains("(https://example.com/)"), "{input}");
+        assert!(pdf.contains("(https://example.com"), "{input}");
     }
 }

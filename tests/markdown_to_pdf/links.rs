@@ -18,7 +18,7 @@ fn only_links_to_websites_are_kept() {
 
     run_successfully(directory.path(), &["-i", "a.md", "pdf"]);
     let pdf = Pdf::read(&directory.path().join("a.pdf"));
-    assert!(pdf.contains("(https://example.com/)"));
+    assert!(pdf.contains("(https://example.com"));
     // The location of the document must not be part of the PDF.
     assert!(!pdf.contains("file://"));
 }

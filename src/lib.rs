@@ -10,6 +10,9 @@
 //! # Features
 //! * `cli`: Allows parsing the option types in [model] using [clap](https://docs.rs/clap). It is
 //!   required by the command-line tool, but not needed when only the library is used.
+//! * `standalone`: Creates PDF documents using [Fulgur](https://docs.rs/fulgur) instead of
+//!   Chromium. No browser is required, but the documents look different and not all options are
+//!   supported. This applies to all crates which use this library in the same program.
 //!
 //! # Examples
 //! ```no_run

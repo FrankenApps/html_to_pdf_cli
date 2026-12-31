@@ -20,7 +20,7 @@ use crate::{
 /// # Errors
 /// Returns an error if Chromium can not be started, a file does not exist or Chromium is
 /// not able to load or print the document within the specified timeout.
-pub(crate) fn convert_html_to_pdf(
+pub(crate) fn convert_html_file_to_pdf(
     html_path: &Path, // TODO: Remove once standalone HTML is supported.
     options: &PdfOptions,
 ) -> Result<Vec<u8>, ConversionError> {

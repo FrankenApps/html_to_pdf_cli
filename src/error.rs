@@ -27,6 +27,17 @@ pub enum ConversionError {
     /// A stylesheet was specified for a HTML document.
     CssNotSupported,
 
+    /// No font is installed, so the text of the document can not be displayed.
+    ///
+    /// This only occurs if the `standalone` feature is enabled.
+    NoFonts,
+
+    /// An option was specified which is not supported by the `standalone` feature.
+    OptionNotSupported {
+        /// The name of the option in [PdfOptions](crate::model::PdfOptions).
+        option: &'static str,
+    },
+
     /// The converted file would overwrite the input file.
     OutputOverwritesInput {
         /// The path of the input file.
@@ -57,6 +68,9 @@ pub enum ConversionError {
         source: io::Error,
     },
 
+    /// The document could not be rendered without a browser.
+    Render(Box<dyn Error + Send + Sync>),
+
     /// The converted file could not be written.
     WriteOutput {
         /// The path of the converted file.
@@ -73,7 +87,9 @@ pub enum ConversionError {
 impl Error for ConversionError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            ConversionError::Browser(source) => Some(source.as_ref()),
+            ConversionError::Browser(source) | ConversionError::Render(source) => {
+                Some(source.as_ref())
+            }
             ConversionError::ReadStylesheet { source, .. } => Some(source),
             ConversionError::ReadInput { source, .. }
             | ConversionError::ReadTemplate { source, .. }
@@ -82,6 +98,8 @@ impl Error for ConversionError {
             ConversionError::BrowserDisconnected { .. }
             | ConversionError::BrowserTimeout { .. }
             | ConversionError::CssNotSupported
+            | ConversionError::NoFonts
+            | ConversionError::OptionNotSupported { .. }
             | ConversionError::OutputOverwritesInput { .. } => None,
         }
     }
@@ -106,6 +124,13 @@ impl fmt::Display for ConversionError {
             ConversionError::CssNotSupported => {
                 write!(f, "Stylesheets can only be applied to markdown documents")
             }
+            ConversionError::NoFonts => write!(f, "No font was found for displaying text"),
+            ConversionError::OptionNotSupported { option } => {
+                write!(
+                    f,
+                    "The option {option:?} is only supported when using Chromium"
+                )
+            }
             ConversionError::OutputOverwritesInput { path } => {
                 write!(f, "The output would overwrite the input file {path:?}")
             }
@@ -118,6 +143,7 @@ impl fmt::Display for ConversionError {
             ConversionError::ReadTemplate { path, .. } => {
                 write!(f, "Failed to read the header or footer template {path:?}")
             }
+            ConversionError::Render(_) => write!(f, "Failed to render the document"),
             ConversionError::WriteOutput { path, .. } => {
                 write!(f, "Failed to write the output file {path:?}")
             }
